@@ -10,10 +10,10 @@ DAWIT 3.0 generation built-in vent hood (issue #433, combi microwave):
 a different board reports the vent fan/lamp/filter as one bare-field
 `/hood/status/vs/0` (unrelated to `/hood/fanspeed/vs/0` above, which it
 doesn't carry), with the fan-speed/lamp vocabulary in a sibling
-`/hood/spec/vs/0`. Read-only like the rest of that generation -- writes
-4.05 on hardware, see capabilities/microwave.py's module docstring -- so
-speed and lamp are enum sensors here, not the fan entity and selects the
-fields otherwise invite.
+`/hood/spec/vs/0`. The status resource itself refuses writes (4.05), but
+the board takes fan and lamp commands on an unadvertised, write-only
+`/hood/control/vs/0` (verified on an OT80H30), so the fan and light write
+there and read back from the status.
 """
 
 import datetime
@@ -24,6 +24,7 @@ from ..entities import (
     BinarySensorDesc,
     ButtonDesc,
     FanDesc,
+    LightDesc,
     SelectDesc,
     SensorDesc,
     SwitchDesc,
@@ -561,6 +562,48 @@ def _hood_filter_alarm(items):
     return False
 
 
+HOOD_CONTROL_PATH = ["hood", "control", "vs", "0"]
+HOOD_FAN_OFF = "off"
+
+# The lamp's write vocabulary differs from what status reports: writing
+# low/high reads back as medium/on, and writing medium or on is ignored.
+_HOOD_LAMP_BRIGHTNESS = {"off": 0, "medium": 128, "on": 255}
+
+
+def hood_fan_speeds(resources):
+    """The spec's running speeds, slowest first: everything but off."""
+    return [s for s in _hood_fan_speed_options(resources) if s != HOOD_FAN_OFF]
+
+
+def _hood_fan_exists(rep, resources):
+    return "fanSpeed" in rep and bool(hood_fan_speeds(resources))
+
+
+def _hood_fan_write(speed, rep, href=None, resources=None):
+    if speed != HOOD_FAN_OFF and speed not in hood_fan_speeds(resources or {}):
+        return None
+    return HOOD_CONTROL_PATH, {"fanSpeed": speed}
+
+
+def _hood_light_exists(rep, resources):
+    return "lamp" in rep and set(_hood_lamp_options(resources)) == set(_HOOD_LAMP_BRIGHTNESS)
+
+
+def _hood_light_write(brightness, rep, href=None):
+    try:
+        brightness = int(brightness)
+    except (TypeError, ValueError):
+        return None
+    level = "off" if brightness <= 0 else "low" if brightness <= 128 else "high"
+    return HOOD_CONTROL_PATH, {"lamp": level}
+
+
+# Every hood command is write-only: nothing about /hood/control/vs/0 can be
+# cached, and the confirming poll reads the result from the status.
+def _is_command(_payload):
+    return True
+
+
 HOOD_STATUS = Capability(
     href="/hood/status/vs/0",
     poll_tier="hot",
@@ -583,6 +626,25 @@ HOOD_STATUS = Capability(
             device_class="enum",
             options=_hood_lamp_options,
             exists_fn=lambda rep, resources: bool(_hood_lamp_options(resources)),
+        ),
+        FanDesc(
+            key="hood_fan",
+            field="fanSpeed",
+            exists_fn=_hood_fan_exists,
+            write_fn=_hood_fan_write,
+            command_fn=_is_command,
+            needs_remote_control=False,
+        ),
+        LightDesc(
+            key="hood_light",
+            field="lamp",
+            icon="mdi:track-light",
+            supports_brightness=True,
+            exists_fn=_hood_light_exists,
+            value_fn=lambda v: _HOOD_LAMP_BRIGHTNESS.get(v),
+            write_fn=_hood_light_write,
+            command_fn=_is_command,
+            needs_remote_control=False,
         ),
         BinarySensorDesc(
             key="grease_filter_alarm",

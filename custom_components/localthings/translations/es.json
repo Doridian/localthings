@@ -841,6 +841,9 @@
             }
           }
         }
+      },
+      "hood_fan": {
+        "name": "Ventilador de la campana"
       }
     },
     "light": {
@@ -855,6 +858,9 @@
       },
       "drum_light": {
         "name": "Luz del tambor"
+      },
+      "hood_light": {
+        "name": "Luz de la campana"
       }
     },
     "number": {
