@@ -657,12 +657,12 @@ def test_me80h2160raa_fixture_resolves_and_has_no_unbound_hrefs():
 def test_dawit_generation_writes_only_the_hood_control():
     """Issue #433's reporter got CoAP 4.05 (Method Not Allowed) writing
     every one of this generation's status resources, so nothing writes to
-    them. The hood's fan and light write to the separate, write-only
+    them. The hood's fan, light and front vent write to the separate, write-only
     /hood/control/vs/0 instead, verified on an OT80H30."""
     reg, resources = _me80h2160raa()
     bound = discover(resources, reg.capabilities, reg.pattern_capabilities)
     writable = sorted({b.desc.key for b in bound if getattr(b.desc, "write_fn", None) is not None})
-    assert writable == ["hood_fan", "hood_light"]
+    assert writable == ["front_vent", "hood_fan", "hood_light"]
     fan = _hood_entity("hood_fan", FanDesc)
     light = _hood_entity("hood_light", LightDesc)
     assert fan.write_fn is not None and light.write_fn is not None
@@ -852,10 +852,15 @@ def test_hood_grease_filter_alarm_detects_any_active_alarm():
     assert desc.value_fn(None) is False
 
 
-def test_hood_front_vent_reads_raw_on_off():
-    desc = _hood_entity("front_vent_open")
+def test_hood_front_vent_switch_reads_and_writes_on_off():
+    desc = _hood_entity("front_vent", SwitchDesc)
     assert desc.value_fn("on") is True
     assert desc.value_fn("off") is False
+    assert desc.write_fn is not None
+    assert desc.write_fn("On", {}) == (["hood", "control", "vs", "0"], {"frontVent": "on"})
+    assert desc.write_fn("Off", {}) == (["hood", "control", "vs", "0"], {"frontVent": "off"})
+    assert desc.write_fn("Open", {}) is None
+    assert desc.supersedes == (("binary_sensor", "front_vent_open"),)
 
 
 # ---------------------------------------------------------------------------

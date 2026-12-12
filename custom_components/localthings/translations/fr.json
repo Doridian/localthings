@@ -151,9 +151,6 @@
       "grease_filter_alarm": {
         "name": "Alarme du filtre à graisse"
       },
-      "front_vent_open": {
-        "name": "Aération avant"
-      },
       "dual_setpoint_enabled": {
         "name": "Double consigne activée"
       },
@@ -2736,6 +2733,9 @@
       },
       "ai_energy_mode": {
         "name": "Mode Énergie IA"
+      },
+      "front_vent": {
+        "name": "Aération avant"
       }
     },
     "time": {

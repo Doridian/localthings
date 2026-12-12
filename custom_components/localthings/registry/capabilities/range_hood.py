@@ -11,9 +11,9 @@ a different board reports the vent fan/lamp/filter as one bare-field
 `/hood/status/vs/0` (unrelated to `/hood/fanspeed/vs/0` above, which it
 doesn't carry), with the fan-speed/lamp vocabulary in a sibling
 `/hood/spec/vs/0`. The status resource itself refuses writes (4.05), but
-the board takes fan and lamp commands on an unadvertised, write-only
-`/hood/control/vs/0` (verified on an OT80H30), so the fan and light write
-there and read back from the status.
+the board takes fan, lamp and front vent commands on an unadvertised,
+write-only `/hood/control/vs/0` (verified on an OT80H30), so those
+controls write there and read back from the status.
 """
 
 import datetime
@@ -598,6 +598,12 @@ def _hood_light_write(brightness, rep, href=None):
     return HOOD_CONTROL_PATH, {"lamp": level}
 
 
+def _front_vent_write(payload, rep, href=None):
+    if payload not in ("On", "Off"):
+        return None
+    return HOOD_CONTROL_PATH, {"frontVent": payload.lower()}
+
+
 # Every hood command is write-only: nothing about /hood/control/vs/0 can be
 # cached, and the confirming poll reads the result from the status.
 def _is_command(_payload):
@@ -654,14 +660,17 @@ HOOD_STATUS = Capability(
             icon="mdi:air-filter",
             value_fn=_hood_filter_alarm,
         ),
-        # Meaning not confirmed beyond the field name -- raw on/off
-        # passthrough, same caution as AUTO_VENTILATION's `action` above.
-        BinarySensorDesc(
-            key="front_vent_open",
+        # The over-the-range unit's front exhaust, verified writable
+        # through /hood/control/vs/0 like the fan and light.
+        SwitchDesc(
+            key="front_vent",
             field="frontVent",
-            entity_category="diagnostic",
             icon="mdi:fan",
             value_fn=lambda v: str(v).lower() == "on",
+            write_fn=_front_vent_write,
+            command_fn=_is_command,
+            needs_remote_control=False,
+            supersedes=(("binary_sensor", "front_vent_open"),),
         ),
     ),
 )
